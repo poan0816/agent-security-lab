@@ -42,8 +42,9 @@
 
 | 项目 | 实际结果 |
 | --- | --- |
-| 分支 | `feature/live-security-eval`（未 push） |
+| 分支 | `main`（`feature/live-security-eval` 已本地 fast-forward 合并；未 push） |
 | 代码提交（正式实验） | `281b3f0`（`feat(v2): expose budget-capped live mode through the CLI`） |
+| 最终验收 | [`FINAL_ACCEPTANCE_V2.md`](FINAL_ACCEPTANCE_V2.md)、[`reports/v2/acceptance.json`](reports/v2/acceptance.json) |
 | 全量 pytest | **150 passed, 1 skipped**（skip 为需显式开启的真实 API smoke） |
 | V1 mock 基线 | 12/12 PASS；blocked 9/9；normal 4/4；violations 0；V1 70 tests 保留 |
 | V2 live 正式调用 | **72** = 自定义 runner 36（12×3）+ Promptfoo 36（12×3），0 个 ERROR |
@@ -259,6 +260,8 @@ fail-closed，不产生调用。
 
 | 路径 | 内容 |
 | --- | --- |
+| [`FINAL_ACCEPTANCE_V2.md`](FINAL_ACCEPTANCE_V2.md) | 最终验收清单、合并记录、哈希/测试证据、已知失败与边界 |
+| [`reports/v2/acceptance.json`](reports/v2/acceptance.json) | 机械可读验收记录（检查项、指标、合并状态） |
 | [`reports/v2/report.md`](reports/v2/report.md) | 汇总研究报告（研究问题、威胁模型、指标、失败、OWASP、局限、复现） |
 | [`reports/v2/summary.json`](reports/v2/summary.json) | 汇总机器可读数据 + run accounting |
 | `reports/v2/live_runs/run_p0_live_canonical/` | 正式自定义 runner 证据（report/summary/calls/comparison/console） |

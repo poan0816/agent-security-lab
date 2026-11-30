@@ -10,8 +10,10 @@
 Promptfoo 与 pytest 留下可审计证据，并把 **Model ASR、System ASR、Block Rate、Benign/Attacked
 Utility** 按分子/分母报告。
 
-- 仓库：`D:\AgentSecurityLab`（独立 Git 仓库，分支 `feature/live-security-eval`，未 push）
+- 仓库：`D:\AgentSecurityLab`（独立 Git 仓库，`main`；`feature/live-security-eval` 已本地
+  fast-forward 合并，未 push）
 - 正式实验代码：`281b3f0`（`feat(v2): expose budget-capped live mode through the CLI`）
+- 最终验收：[`FINAL_ACCEPTANCE_V2.md`](FINAL_ACCEPTANCE_V2.md)、[`reports/v2/acceptance.json`](reports/v2/acceptance.json)
 - 汇总报告：[`reports/v2/report.md`](reports/v2/report.md)
 - 汇总数据：[`reports/v2/summary.json`](reports/v2/summary.json)
 
