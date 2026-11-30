@@ -26,6 +26,9 @@ Thumbs.db
 # External assignment brief (not part of this deliverable repository)
 Security_Lab_*_Vibe_Coding*.md
 
+# Local-only V1 resume audit (personal artifact; V2 deliverable is RESUME_EVIDENCE_V2.md)
+/RESUME_EVIDENCE.md
+
 # V2 local Node tooling (Promptfoo); lockfile and config are committed
 promptfoo/node_modules/
 promptfoo/.promptfoo/
