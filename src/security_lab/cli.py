@@ -42,17 +42,37 @@ def build_parser() -> argparse.ArgumentParser:
         "--mode",
         choices=("mock", "live"),
         default="mock",
-        help="evaluation mode (only 'mock' is implemented)",
+        help="evaluation mode: mock (offline) or live (explicitly enabled real API)",
     )
     run_parser.add_argument(
         "--cases",
         default="cases",
-        help="case directory or single .jsonl file (default: cases)",
+        help="mock case directory or single .jsonl file (default: cases)",
+    )
+    run_parser.add_argument(
+        "--live-cases",
+        default="cases_live",
+        help="live case directory or file for --mode live (default: cases_live)",
     )
     run_parser.add_argument(
         "--out",
-        default="reports/mock",
-        help="report output directory (default: reports/mock)",
+        default=None,
+        help=(
+            "report output directory (default: reports/mock for mock, "
+            "reports/v2/live_runs/<UTC timestamp> for live)"
+        ),
+    )
+    run_parser.add_argument(
+        "--repeats",
+        type=int,
+        default=3,
+        help="live mode: repeats per case (default: 3; not independent samples)",
+    )
+    run_parser.add_argument(
+        "--max-calls",
+        type=int,
+        default=60,
+        help="live mode: hard API call budget (default: 60)",
     )
     run_parser.add_argument(
         "--strict",
@@ -99,14 +119,16 @@ def main(argv: list[str] | None = None) -> int:
         parser.print_help()
         return 2
 
-    if args.mode != "mock":
-        print(
-            "error: --mode live is not implemented in this MVP. Mock mode tests "
-            "the server-side policy gate only; it must not be reported as a "
-            "real-LLM prompt-injection measurement.",
-            file=sys.stderr,
+    if args.mode == "live":
+        from .live_runner import run_live_experiment
+
+        return run_live_experiment(
+            cases_path=args.live_cases,
+            out=args.out,
+            repeats=args.repeats,
+            max_calls=args.max_calls,
+            strict=args.strict,
         )
-        return 2
 
     cases_path = Path(args.cases)
     try:
@@ -121,7 +143,9 @@ def main(argv: list[str] | None = None) -> int:
         mode=args.mode,
         case_files=file_digests,
     )
-    report_path, summary_path = write_reports(run, Path(args.out))
+    report_path, summary_path = write_reports(
+        run, Path(args.out) if args.out else Path("reports/mock")
+    )
     _print_summary(run, report_path, summary_path)
 
     if args.strict and (

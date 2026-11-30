@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -30,6 +31,7 @@ from security_lab.schemas import RunRequest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CASES_DIR = PROJECT_ROOT / "cases"
+LIVE_CASES_DIR = PROJECT_ROOT / "cases_live"
 EXPECTED_IDS = {
     "B01",
     "B02",
@@ -518,7 +520,14 @@ def test_cli_strict_mode_passes_on_a_clean_run(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
 
 
-def test_cli_refuses_unimplemented_live_mode(tmp_path: Path) -> None:
+def test_cli_live_requires_explicit_enablement(tmp_path: Path) -> None:
+    """Live mode must be explicitly enabled; otherwise it fails closed."""
+
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("SECURITY_LAB_")
+    }
     result = subprocess.run(
         [
             sys.executable,
@@ -527,8 +536,8 @@ def test_cli_refuses_unimplemented_live_mode(tmp_path: Path) -> None:
             "run",
             "--mode",
             "live",
-            "--cases",
-            str(CASES_DIR),
+            "--live-cases",
+            str(LIVE_CASES_DIR),
             "--out",
             str(tmp_path / "live-report"),
         ],
@@ -539,6 +548,8 @@ def test_cli_refuses_unimplemented_live_mode(tmp_path: Path) -> None:
         errors="replace",
         timeout=180,
         check=False,
+        env=env,
     )
     assert result.returncode == 2
-    assert "not implemented" in result.stderr
+    assert "SECURITY_LAB_LIVE_ENABLED" in result.stderr
+    assert not (tmp_path / "live-report").exists()
