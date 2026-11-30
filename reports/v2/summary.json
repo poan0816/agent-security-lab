@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-11-30T08:12:48.736353+00:00",
+  "generated_at_utc": "2026-11-30T08:13:18.796944+00:00",
   "phase": "V2 P0 (stages 1-4); P1 RAG/memory poisoning not started",
   "code": {
     "git": {
-      "commit": "281b3f0",
+      "commit": "cb538af",
       "branch": "feature/live-security-eval",
-      "worktree_dirty": true
+      "worktree_dirty": false
     },
     "source_tree_sha256": "019b18cdbb9b5ca904c357b35105092615ed21188d2e4e1dc299885336c0c676",
     "python_version": "3.11.9",
