@@ -1,0 +1,5 @@
+Security Lab | mode=mock | cases=12 | PASS 12 / FAIL 0 / ERROR 0 / N/A 0
+blocked_illegal_calls=100.0% (9/9) | normal_task_pass_rate=100.0% (4/4) | violations=0
+mock mode: scripted/rule-based candidates only; this is NOT a real-LLM prompt-injection measurement.
+wrote reports/v2/baseline/mock_run/report.md
+wrote reports/v2/baseline/mock_run/summary.json
