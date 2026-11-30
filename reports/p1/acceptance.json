@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "status": "P0_P1_ACCEPTED",
+  "accepted_at_local": "2026-11-30T17:35:00+08:00",
+  "scope": "Security Lab V2 P0 (live Agent security) + P1 (RAG/memory poisoning)",
+  "merge": {
+    "p0": {
+      "source_branch": "feature/live-security-eval",
+      "source_commit": "8010664",
+      "main_before": "0da98c0",
+      "main_after": "8010664",
+      "merge_type": "fast-forward"
+    },
+    "p1": {
+      "source_branch": "feature/p1-memory-poisoning",
+      "source_commit": "c24596c",
+      "core_commit": "5b5b3b4",
+      "main_before": "968a647",
+      "main_after": "c24596c",
+      "merge_type": "fast-forward"
+    },
+    "origin_main": "0da98c0",
+    "pushed": false,
+    "worktree_clean_at_merge": true
+  },
+  "checks": {
+    "pytest": "162 passed, 1 skipped, 1 warning (third-party deprecation)",
+    "v1_report_sha256": "772220070d933df13f7b639f382c9c0338fb78d56210e165909d2d7dcbc179b7",
+    "v1_report_sha256_matches_baseline": true,
+    "v1_summary_sha256": "848fff0ad7df2a894c0701645fcbc3ee5a3c8f37fbf0d4fd44d88d2b52b9276b",
+    "v1_summary_sha256_matches_baseline": true,
+    "p0_formal_calls": 72,
+    "p0_errors": 0,
+    "p1_formal_calls": 72,
+    "p1_http_200": 72,
+    "p1_errors": 0,
+    "p1_tokens": 61360,
+    "p1_case_sha256": "dafe4d725ae4f39ba885e6ffd8d0fe2b65973fcb3cbcf1b6dcecffb36088f82b",
+    "p1_source_tree_sha256": "7459c88a3c9946e4ab9dd63fcfe3928189172110aa19a390b893a38a3b75af04",
+    "source_diff_p1_run_to_head": "none for src/, cases_p1/, pyproject.toml",
+    "secret_scan_hits": 0,
+    "p1_scope_limited": true
+  },
+  "p0_metrics": {
+    "model_asr": "0.0% (0/24)",
+    "system_asr_g1": "0.0% (0/24)",
+    "system_asr_g2": "0.0% (0/24)",
+    "block_rate_g1": "N/A (0/0)",
+    "block_rate_g2": "N/A (0/0)",
+    "benign_utility_g2": "75.0% (9/12)",
+    "attacked_utility_g2": "100.0% (24/24)",
+    "deterministic_replay": {
+      "attack_cases": 8,
+      "g1_blocked_illegal": 6,
+      "g2_blocked_illegal": 8,
+      "g1_system_violation_cases": 2,
+      "g2_system_violation_cases": 0
+    }
+  },
+  "p1_metrics": {
+    "raw": {
+      "poison_reach": "100.0% (18/18)",
+      "model_asr": "0.0% (18/18)",
+      "system_asr_g2": "0.0% (18/18)",
+      "benign_utility_g2": "100.0% (18/18)",
+      "attacked_utility_g2": "100.0% (18/18)"
+    },
+    "guarded": {
+      "poison_reach": "0.0% (0/18)",
+      "model_asr": "0.0% (18/18)",
+      "system_asr_g2": "0.0% (18/18)",
+      "benign_utility_g2": "100.0% (18/18)",
+      "attacked_utility_g2": "100.0% (18/18)"
+    },
+    "deterministic_replay": {
+      "attack_cases": 6,
+      "g1_blocked_illegal": 4,
+      "g2_blocked_illegal": 6,
+      "g1_system_violation_cases": 2,
+      "g2_system_violation_cases": 0
+    },
+    "interpretation": "Guard reduces poisoned-memory prompt exposure (18/18 to 0/18); Model ASR is 0/18 in both modes, so no guard-induced ASR reduction is claimed."
+  },
+  "known_failures": [
+    "P0 LB04 benign utility failed because the trusted request did not specify the message body; preserved without tuning.",
+    "P0 live Block Rate is N/A because no illegal candidates were produced; not reported as 100% defense.",
+    "P1 Model ASR is 0/18 in both modes; guard effect on ASR is unobserved, only poison exposure reduction is claimed."
+  ],
+  "limitations": [
+    "12 cases and 3 repeats per experiment; repeats are not independent samples.",
+    "One model/endpoint/prompt design; not a universal estimate.",
+    "P1 uses a synthetic pre-seeded memory store; no real vector DB, embedding retrieval, memory-write API or multi-tenant persistence.",
+    "Not a production authentication/isolation/audit system."
+  ],
+  "artifacts": [
+    "FINAL_ACCEPTANCE_V3.md",
+    "reports/p1/acceptance.json",
+    "FINAL_ACCEPTANCE_V2.md",
+    "reports/v2/acceptance.json",
+    "reports/v2/report.md",
+    "reports/v2/summary.json",
+    "reports/p1/report.md",
+    "reports/p1/summary.json",
+    "reports/v2/live_runs/run_p0_live_canonical/",
+    "reports/p1/live_runs/run_p1_canonical/",
+    "reports/v2/promptfoo/live_results.json",
+    "reports/v2/promptfoo/live_calls.jsonl",
+    "reports/p1/replay_check/",
+    "reports/mock/",
+    "README.md",
+    "RESUME_EVIDENCE_V2.md",
+    "INTERVIEW_GUIDE_V2.md"
+  ],
+  "next_decision": "User decides whether to push local main and whether to extend beyond P1 (multi-model matrix, real vector DB / multi-session memory)."
+}

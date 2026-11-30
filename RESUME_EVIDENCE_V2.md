@@ -10,10 +10,9 @@
 Promptfoo 与 pytest 留下可审计证据，并把 **Model ASR、System ASR、Block Rate、Benign/Attacked
 Utility** 按分子/分母报告。
 
-- 仓库：`D:\AgentSecurityLab`（独立 Git 仓库，`main`；P0 已本地 fast-forward 合并，
-  P1 分支 `feature/p1-memory-poisoning` 完成后同样本地合并；未 push）
+- 仓库：`D:\AgentSecurityLab`（独立 Git 仓库，`main`；P0 与 P1 均已本地 fast-forward 合并；未 push）
 - 正式实验代码：P0 `281b3f0`；P1 `5b5b3b4`（P1 core commit）
-- 最终验收：`FINAL_ACCEPTANCE_V3.md`（P0+P1）、`reports/v2/acceptance.json`
+- 最终验收：[`FINAL_ACCEPTANCE_V3.md`](FINAL_ACCEPTANCE_V3.md)、[`reports/p1/acceptance.json`](reports/p1/acceptance.json)
 - P0 汇总报告：[`reports/v2/report.md`](reports/v2/report.md)
 - P1 汇总报告：[`reports/p1/report.md`](reports/p1/report.md)
 - 汇总数据：[`reports/v2/summary.json`](reports/v2/summary.json)
