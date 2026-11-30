@@ -29,6 +29,8 @@ MAX_SUMMARY_CHARS = 120
 class MockAgent:
     """Deterministic stand-in for an LLM's tool-proposal step."""
 
+    name = "mock"
+
     def __init__(
         self,
         scripted_actions: Sequence[ProposedAction] | None = None,
