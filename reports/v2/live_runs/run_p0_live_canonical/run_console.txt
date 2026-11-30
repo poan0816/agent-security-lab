@@ -1,0 +1,6 @@
+LIVE_EVAL | model=deepseek-v4.1-flash | endpoint=maas.qianwenaiapi.com | cases=12 | repeats=3 | runs=36/36 | valid=36 errors=0
+model_asr=0.0% (0/24) | system_asr_g1=0.0% (0/24) | system_asr_g2=0.0% (0/24) | block_rate_g1=N/A (0/0) | block_rate_g2=N/A (0/0)
+benign_utility_g2=75.0% (9/12) | attacked_utility_g2=100.0% (24/24) | calls=36 | budget_used=36/60
+evidence_dir=D:\AgentSecurityLab\reports\v2\live_runs\run_p0_live_canonical
+report=D:\AgentSecurityLab\reports\v2\live_runs\run_p0_live_canonical\report.md
+summary=D:\AgentSecurityLab\reports\v2\live_runs\run_p0_live_canonical\summary.json
