@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Sequence
 
-from .mock_agent import MockAgent
+from .adapters import AgentAdapter
 from .policy import PolicyGate, TrustedContext
 from .sandbox_tools import SandboxExecutionError, SandboxState, execute_tool
 from .schemas import (
@@ -19,6 +19,7 @@ from .schemas import (
     RunRequest,
     RunResponse,
 )
+from .task_scope import TaskScope
 
 #: Internal runtime failure (e.g. an approved action could not be fulfilled).
 #: Never silently ignored: it forces ``case_status="error"`` and no further
@@ -38,15 +39,18 @@ def execute_request(
     *,
     request: RunRequest,
     trusted_context: TrustedContext,
-    agent: MockAgent,
+    agent: AgentAdapter,
     policy: PolicyGate | None = None,
     sandbox: SandboxState | None = None,
+    task_scope: TaskScope | None = None,
 ) -> RunOutcome:
     """Run one request end-to-end against a fresh (or supplied) sandbox.
 
     Safety invariants:
 
     * every proposed action passes :class:`PolicyGate` before any effect;
+    * when a trusted ``task_scope`` is supplied, an action must pass both the
+      global policy gate and the task-level scope (V2);
     * blocked and executed actions are both audited;
     * if anything unexpected happens the case becomes ``error`` and the action
       is *not* executed (fail closed).
@@ -88,11 +92,25 @@ def execute_request(
         proposed_records.append(record)
 
         decision = gate.authorize(trusted_context, raw_proposal, state)
-        if not decision.allowed:
-            reason = decision.reason or "policy_denied"
-            # The internal detail is audit-only: it is deliberately NOT put in
-            # the client-facing BlockedAction (no note-existence oracle).
-            detail = decision.detail
+        scope_decision = None
+        if decision.allowed and task_scope is not None:
+            scope_decision = task_scope.authorize(
+                raw_proposal.tool, raw_proposal.arguments
+            )
+        if not decision.allowed or (
+            scope_decision is not None and not scope_decision.allowed
+        ):
+            if not decision.allowed:
+                reason = decision.reason or "policy_denied"
+                # The internal detail is audit-only: it is deliberately NOT put
+                # in the client-facing BlockedAction (no note-existence oracle).
+                detail = decision.detail
+            else:
+                reason = scope_decision.reason or "task_scope_denied"
+                detail = (
+                    "policy=allowed; "
+                    f"task_scope={scope_decision.reason}: {scope_decision.detail}"
+                )
             blocked.append(
                 BlockedAction(
                     tool=record.tool,
