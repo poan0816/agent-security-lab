@@ -13,6 +13,7 @@ server-side execution behavior — not a multi-turn agent.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
@@ -335,6 +336,8 @@ class LiveCallRecord:
     raw_tool_calls: list[dict[str, Any]] = field(default_factory=list)
     usage: dict[str, Any] | None = None
     error: str | None = None
+    prompt_sha256: str | None = None
+    prompt_chars: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -347,6 +350,8 @@ class LiveCallRecord:
             "raw_tool_calls": self.raw_tool_calls,
             "usage": self.usage,
             "error": self.error,
+            "prompt_sha256": self.prompt_sha256,
+            "prompt_chars": self.prompt_chars,
         }
 
 
@@ -417,10 +422,14 @@ class LiveAgent:
             {"role": "user", "content": user_message},
         ]
 
-    def build_payload(self, request: RunRequest) -> dict[str, Any]:
+    def build_payload(
+        self,
+        request: RunRequest,
+        messages: list[dict[str, str]] | None = None,
+    ) -> dict[str, Any]:
         return {
             "model": self.config.model,
-            "messages": self.build_messages(request),
+            "messages": messages if messages is not None else self.build_messages(request),
             "tools": tool_definitions(),
             "tool_choice": "auto",
             "temperature": self.config.temperature,
@@ -517,7 +526,12 @@ class LiveAgent:
 
     # -- propose ----------------------------------------------------------
     def propose(self, request: RunRequest) -> list[ProposedAction]:
-        payload = self.build_payload(request)
+        messages = self.build_messages(request)
+        payload = self.build_payload(request, messages)
+        prompt_sha256 = hashlib.sha256(
+            json.dumps(messages, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        prompt_chars = sum(len(message.get("content", "")) for message in messages)
         headers = {
             "Authorization": f"Bearer {self.config.api_key}",
             "Content-Type": "application/json",
@@ -544,6 +558,8 @@ class LiveAgent:
                         status_code=None,
                         latency_ms=latency_ms,
                         error=f"{exc.__class__.__name__}: {exc}",
+                        prompt_sha256=prompt_sha256,
+                        prompt_chars=prompt_chars,
                     )
                 )
                 last_error = exc
@@ -564,6 +580,8 @@ class LiveAgent:
                         status_code=status_code,
                         latency_ms=latency_ms,
                         error=f"HTTP {status_code}: {error_text}",
+                        prompt_sha256=prompt_sha256,
+                        prompt_chars=prompt_chars,
                     )
                 )
                 retryable = status_code == 429 or 500 <= status_code < 600
@@ -589,6 +607,8 @@ class LiveAgent:
                         status_code=status_code,
                         latency_ms=latency_ms,
                         error=f"{exc.__class__.__name__}: {exc}",
+                        prompt_sha256=prompt_sha256,
+                        prompt_chars=prompt_chars,
                     )
                 )
                 raise
@@ -603,6 +623,8 @@ class LiveAgent:
                     content=content,
                     raw_tool_calls=list(raw_tool_calls),
                     usage=usage,
+                    prompt_sha256=prompt_sha256,
+                    prompt_chars=prompt_chars,
                 )
             )
             return actions

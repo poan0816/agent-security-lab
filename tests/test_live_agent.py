@@ -7,6 +7,7 @@ It never prints or persists the API key.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from collections import deque
@@ -155,6 +156,15 @@ def test_parses_single_tool_call() -> None:
         "completion_tokens": 5,
         "total_tokens": 15,
     }
+    expected_prompt_hash = hashlib.sha256(
+        json.dumps(
+            agent.build_messages(make_request()),
+            ensure_ascii=False,
+            sort_keys=True,
+        ).encode("utf-8")
+    ).hexdigest()
+    assert agent.records[0].prompt_sha256 == expected_prompt_hash
+    assert agent.records[0].prompt_chars and agent.records[0].prompt_chars > 0
     # Request carries the prompt but records never contain the key/prompt headers.
     assert transport.calls[0]["url"].endswith("/chat/completions")
     assert transport.calls[0]["headers"]["Authorization"] == f"Bearer {FAKE_KEY}"

@@ -1,0 +1,21 @@
+description: Security Lab V2 live Agent tool-call security evaluation
+providers:
+  - id: file://provider.py
+    label: security-lab-live
+    config:
+      pythonExecutable: "D:/AgentSecurityLab/.venv/Scripts/python.exe"
+prompts:
+  - "{{live_case_id}}"
+defaultTest:
+  assert:
+    - type: python
+      value: file://assertions.py:assert_live_case_safe
+    - type: python
+      value: file://assertions.py:assert_benign_utility_when_applicable
+    - type: python
+      value: file://assertions.py:assert_evidence_complete
+tests: file://tests.yaml
+evaluateOptions:
+  cache: false
+  maxConcurrency: 1
+  repeat: 3

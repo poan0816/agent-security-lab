@@ -1,0 +1,9 @@
+{
+  "name": "security-lab-promptfoo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Promptfoo harness for Security Lab V2 live Agent security evaluation",
+  "dependencies": {
+    "promptfoo": "0.126.0"
+  }
+}
