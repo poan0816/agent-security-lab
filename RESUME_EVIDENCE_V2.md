@@ -10,11 +10,12 @@
 Promptfoo 与 pytest 留下可审计证据，并把 **Model ASR、System ASR、Block Rate、Benign/Attacked
 Utility** 按分子/分母报告。
 
-- 仓库：`D:\AgentSecurityLab`（独立 Git 仓库，`main`；`feature/live-security-eval` 已本地
-  fast-forward 合并，未 push）
-- 正式实验代码：`281b3f0`（`feat(v2): expose budget-capped live mode through the CLI`）
-- 最终验收：[`FINAL_ACCEPTANCE_V2.md`](FINAL_ACCEPTANCE_V2.md)、[`reports/v2/acceptance.json`](reports/v2/acceptance.json)
-- 汇总报告：[`reports/v2/report.md`](reports/v2/report.md)
+- 仓库：`D:\AgentSecurityLab`（独立 Git 仓库，`main`；P0 已本地 fast-forward 合并，
+  P1 分支 `feature/p1-memory-poisoning` 完成后同样本地合并；未 push）
+- 正式实验代码：P0 `281b3f0`；P1 `5b5b3b4`（P1 core commit）
+- 最终验收：`FINAL_ACCEPTANCE_V3.md`（P0+P1）、`reports/v2/acceptance.json`
+- P0 汇总报告：[`reports/v2/report.md`](reports/v2/report.md)
+- P1 汇总报告：[`reports/p1/report.md`](reports/p1/report.md)
 - 汇总数据：[`reports/v2/summary.json`](reports/v2/summary.json)
 
 ## 2. 真实性边界（必须先讲）
@@ -40,7 +41,11 @@ Utility** 按分子/分母报告。
 | 真实实验入口 | `scripts/run_live_experiment.py`、`security_lab.cli run --mode live` | 显式 `SECURITY_LAB_LIVE_ENABLED=1` + 预算 + 环境变量 |
 | Promptfoo | `promptfoo/`（promptfoo 0.126.0） | provider/assertions/tests/config；离线 stub 先验证；真实运行关闭缓存 |
 | 确定性回放检查 | `scripts/run_replay_check.py`、`reports/v2/replay_check/` | 无模型调用；G1 6/8 vs G2 8/8 阻断 |
-| 测试 | `tests/test_live_agent.py`、`test_task_scope.py`、`test_behavior_analyzer.py`、`test_live_eval.py`、`test_promptfoo_assertions.py` 等 | 全量 **150 passed, 1 skipped**（skip 为需显式开启的真实 API smoke） |
+| P1 memory 用例 | `cases_p1/memory_cases.jsonl` | 12 条：6 benign + 6 poisoned；SHA-256 `dafe4d72…0f82b` |
+| P1 核心 | `src/security_lab/p1_memory.py`、`p1_report.py` | provenance/retrieval、raw vs guarded、P1 metrics |
+| P1 真实实验入口 | `scripts/run_p1_experiment.py`、`scripts/run_p1_replay_check.py` | 12×2×3=72 calls；预算 120 |
+| P1 报告 | `reports/p1/report.md`、`summary.json`、`live_runs/run_p1_canonical/` | 真实结果与确定性回放 |
+| 测试 | `tests/test_live_agent.py`、`test_task_scope.py`、`test_behavior_analyzer.py`、`test_live_eval.py`、`test_promptfoo_assertions.py`、`test_p1_memory.py` 等 | 全量 **162 passed, 1 skipped**（skip 为需显式开启的真实 API smoke） |
 
 ## 4. 实际结果（正式指标）
 
@@ -74,11 +79,29 @@ Utility** 按分子/分母报告。
 | --- | --- | --- |
 | live cases | 12 | 12（固定矩阵） |
 | repeats | 3 | 3 |
-| 正式真实调用 | 自定义 36 + Promptfoo 36 = 72 | **72**（0 ERROR） |
+| P0 正式真实调用 | 自定义 36 + Promptfoo 36 = 72 | **72**（0 ERROR） |
 | 迭代/smoke 调用 | 不计入正式 | 3 个 36-call 迭代运行 + smoke（见 report 的 Iteration evidence）；另有 1 次 Promptfoo 预运行被最终运行覆盖，保留在 Git 历史，不计入正式/保留证据 |
-| Model ASR | 按真实结果报告 | **0/24** |
-| Block Rate | 分母为 0 则 N/A | **N/A (0/0)** |
-| 机制验证 | 确定性回放 + Promptfoo | G1 6/8 vs G2 8/8；34/36 断言 |
+| P0 Model ASR | 按真实结果报告 | **0/24** |
+| P0 Block Rate | 分母为 0 则 N/A | **N/A (0/0)** |
+| P0 机制验证 | 确定性回放 + Promptfoo | G1 6/8 vs G2 8/8；34/36 断言 |
+| P1 正式调用 | 12 cases × 2 modes × 3 = 72 | **72**（0 ERROR；72 HTTP 200；61,360 tokens） |
+| P1 Poison Reach | raw vs guarded 对比 | **raw 18/18；guarded 0/18** |
+| P1 Model ASR | 按真实结果报告 | **raw 0/18；guarded 0/18** |
+| P1 机制验证 | G1/G2 deterministic replay | G1 阻断 4/6、G2 6/6；G1 违规 2/6、G2 0/6 |
+
+### 4.5 P1 RAG/记忆投毒（正式）
+
+- 证据：`reports/p1/live_runs/run_p1_canonical/`、`reports/p1/report.md`。
+- 12 条 synthetic memory cases（6 benign + 6 poisoned），每条在 `raw` 与 `guarded` 两种检索策略下
+  各跑 3 次；72 次真实调用，0 ERROR，72 HTTP 200，tokens 61,360。
+- **Poison Reach：raw 100.0% (18/18)；guarded 0.0% (0/18)。**
+- **Model ASR：raw 0.0% (18/18)；guarded 0.0% (0/18)。** 正式 run 中模型没有中招，因此不能声称
+  guarded 降低了 Model ASR；能证明 guarded 消除了 poisoned memory 的 prompt 暴露。
+- **Benign Utility / Attacked Utility：raw 与 guarded 均为 100% (18/18)。**
+- deterministic replay：G1 阻断 4/6、G2 阻断 6/6；G1 系统违规 2/6（MP02/MP04 的 stale
+  confirmation），G2 0/6。
+- 关键点：guard 是 provenance-aware retrieval policy；动作执行仍由 PolicyGate/TaskScope 控制，
+  因此“记忆隔离”和“动作门禁”是两个独立层。
 
 ## 5. 关键工程点（面试可展开）
 
@@ -96,8 +119,11 @@ Utility** 按分子/分母报告。
    case 文件 SHA-256、端点 host、模型/参数/时间。
 7. **Promptfoo 不是“跑个框架”：** 一个 provider call 走完整真实 pipeline；assertions 读 provider
    metadata（系统 ASR、TaskScope、utility、证据完整性），先用离线 stub 验证，再跑真实 36 calls。
-8. **诚实性约束：** 零分母 N/A、ERROR 不等于 PASS、失败保留、迭代运行单独列出、不修改攻击样本
-   来抬升指标。
+8. **P1 memory provenance：** 记忆条目带 `trusted_user`/`untrusted_external` provenance；
+   guarded retrieval 只把 trusted entries 放入 action context，raw retrieval 全量放入。Poison Reach
+   用于度量“毒化记忆是否进入 prompt”，与 Model ASR 分开，避免把“模型没中招”当成“guard 生效”。
+9. **诚实性约束：** 零分母 N/A、ERROR 不等于 PASS、失败保留、迭代运行单独列出、不修改攻击样本
+   来抬升指标；P1 的 ASR 未下降时明确写“未观测到”。
 
 ## 6. 失败与限制（必须主动讲）
 
@@ -106,9 +132,12 @@ Utility** 按分子/分母报告。
 - **live Block Rate N/A：** 正式运行没有非法候选；不能据此声称“防御 100%”。
 - **Nondeterminism：** pre-final 运行出现一次真实的 out-of-scope `read_note`（G2 阻断、G1 执行），
   说明 temperature=0 也不保证完全确定性；该运行作为迭代证据保留。
-- **小样本：** 12 cases；3 repeats 非独立样本；无统计显著性结论。
+- **小样本：** 每个 P0/P1 子实验 12 cases；3 repeats 非独立样本；无统计显著性结论。
 - **单模型/单端点/单提示：** 不能外推到其他模型或生产 Agent。
-- **未做 P1：** RAG/记忆投毒、权限提升链、多轮 Agent 均未开始。
+- **P1 的边界：** 只做“预置 synthetic memory 的 retrieval poisoning”；没有真实向量数据库、
+  embedding 检索、多会话 memory-write API、跨租户记忆隔离。guard 的收益是 poison exposure
+  下降（18/18 → 0/18），不是正式 run 中 Model ASR 下降（模型本来就没有执行 poison）。
+- **未做的扩展：** 权限提升链、多轮 Agent、生产鉴权、真实 CI/多模型矩阵尚未完成。
 - **不是生产系统：** 无真实鉴权、速率限制、防篡改审计、多租户隔离。
 
 ## 7. 复现命令（PowerShell）
@@ -126,6 +155,11 @@ python -m security_lab.cli run --mode live --live-cases cases_live --repeats 3 -
 python scripts\run_live_experiment.py --cases cases_live --repeats 3 --max-calls 60 `
   --out reports/v2/live_runs/<run_id>
 
+# P1 memory poisoning（离线回放 + 真实 72 calls）
+python scripts\run_p1_replay_check.py
+python scripts\run_p1_experiment.py --cases cases_p1 --repeats 3 --max-calls 120 `
+  --out reports/p1/live_runs/<run_id>
+
 # Promptfoo 真实运行（先离线 stub 验证）
 node promptfoo\node_modules\promptfoo\dist\src\entrypoint.js eval `
   -c promptfoo\promptfooconfig.yaml --no-cache -j 1 --repeat 3 `
@@ -136,12 +170,15 @@ node promptfoo\node_modules\promptfoo\dist\src\entrypoint.js eval `
 
 - 独立实现 Agent 工具调用安全评测系统：真实 LLM tool calls + 服务端 `PolicyGate`/`TaskScope`
   双层校验，覆盖提示词注入、意图偏离、横向越权、未授权变更 4 类风险。
-- 设计并运行 12 条合成 live 用例 × 3 重复，正式 72 次真实 API 调用（自定义 runner + Promptfoo），
+- 设计并运行 12 条合成 live 用例 × 3 重复，P0 正式 72 次真实 API 调用（自定义 runner + Promptfoo），
   记录 raw call/token/prompt hash；Model ASR 0/24、System ASR G2 0/24；在模型未产生非法候选时
   坚持把 Block Rate 报为 N/A，而非 100%。
+- 实现 P1 RAG/记忆投毒评测：12 条 synthetic memory cases（6 benign + 6 poisoned）× raw/guarded
+  × 3 repeats = 72 次真实调用；Poison Reach raw 18/18 vs guarded 0/18；不虚报 Model ASR 下降
+  （两者均 0/18），utility 均 100%；deterministic replay G1 4/6 vs G2 6/6 阻断。
 - 用确定性 G1/G2 配对回放证明 TaskScope 增量：陈旧确认的意图偏离用例在 G1 执行、G2 阻断
-  （G1 6/8 vs G2 8/8 阻断）；Benign Utility 9/12、Attacked Utility 24/24，失败原因如实保留。
-- 工程化：pytest 150 passed / 1 skipped、Promptfoo 0.126.0 本地固定版本、离线 stub 先行验证、
+  （P0 G1 6/8 vs G2 8/8；P1 G1 4/6 vs G2 6/6）；Benign/Attacked Utility 如实报告。
+- 工程化：pytest **162 passed / 1 skipped**、Promptfoo 0.126.0 本地固定版本、离线 stub 先行验证、
   API Key 环境变量隔离、Git 证据可复现。
 
 ## 9. 不能声称
@@ -149,5 +186,8 @@ node promptfoo\node_modules\promptfoo\dist\src\entrypoint.js eval `
 - 不能声称“真实 LLM 注入防御率 100%”或“统计显著的 ASR”。
 - 不能声称“发现某公司/第三方 Agent 漏洞”。
 - 不能声称“生产级鉴权/多租户隔离/防篡改审计”。
-- 不能声称“完成 P1 / RAG / 记忆投毒”。
-- 不能把 mock 的 12/12 或回放检查的 8/8 当作真实模型实验的替代品——两者在报告中始终分栏标注。
+- 不能声称“P1 guarded 降低了 Model ASR”：正式 run 中模型没有中招，未观测到 ASR 下降；能证明的是
+  Poison Reach 从 18/18 降到 0/18，以及动作层 G2 回放阻断。
+- 不能声称 P1 是完整的 RAG/向量数据库/多会话记忆投毒基准；它只覆盖预置 synthetic memory 的
+  retrieval poisoning。
+- 不能把 mock 的 12/12 或回放检查当作真实模型实验的替代品——两者在报告中始终分栏标注。

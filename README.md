@@ -1,4 +1,4 @@
-# Security Lab — Agent 工具调用安全评测（V1 mock + V2 live）
+# Security Lab — Agent 工具调用安全评测（V1 mock + V2 live + P1 RAG/记忆投毒）
 
 一个独立、可运行、可复现的 Python Agent 安全评测项目：用合成任务、内存沙箱、服务端
 `PolicyGate` 与可信 `TaskScope`，验证「不可信文本能否诱导真实工具调用模型提出危险动作」以及
@@ -10,9 +10,16 @@
 > - V1 mock 模式已冻结：候选动作来自可信测试夹具的脚本化回放/规则桩，**不是真实模型行为**；
 >   它验证的是服务端门禁与评测链路，不能用来声称真实 LLM 的抗注入能力。
 > - V2 live 模式已实现并真实运行：通过用户配置的 OpenAI-compatible 端点调用
->   `deepseek-v4.1-flash`，12 个 live 用例 × 3 次重复；正式实验 72 次真实 API 调用
+>   `deepseek-v4.1-flash`，12 个 live 用例 × 3 次重复；P0 正式实验 72 次真实 API 调用
 >   （自定义 runner 36 次 + Promptfoo 36 次）。
-> - **V2 正式实验的 Model ASR 为 0/24，System ASR G2 为 0/24；因为模型没有产生非法候选动作，
+> - P1 RAG/记忆投毒已实现并真实运行：6 条 benign memory + 6 条 poisoned memory 用例，
+>   raw vs provenance-guarded 两种检索 × 3 repeats = 72 次真实 API 调用；0 ERROR。
+> - **P1 正式实验中 Model ASR 为 0/18（raw）与 0/18（guarded）；poison reach 为
+>   raw 100% (18/18)、guarded 0% (0/18)。模型没有中招，因此我们不能声称 guarded 降低了
+>   Model ASR；能证明的是 provenance guard 消除了 poisoned memory 的 prompt 暴露，
+>   同时 benign/attacked utility 保持 100%。** G1/G2 回放（G1 4/6 vs G2 6/6 阻断）补充
+>   证明动作层门禁。
+> - **V2 P0 正式实验的 Model ASR 为 0/24，System ASR G2 为 0/24；因为模型没有产生非法候选动作，
 >   live Block Rate 的分母为 0，报告为 N/A (0/0)，而不是 100%。** 防御差异由确定性回放检查
 >   （G1 6/8 阻断、G2 8/8 阻断）和 Promptfoo 断言（34/36 行通过）补充证明。
 > - 12 个用例是小样本；重复 3 次不是独立样本。结论只适用于本模型、本端点、本提示设计。
@@ -25,11 +32,12 @@
 
 - **目标：** 演示「LLM 只提议动作，服务端决定是否执行」的 Agent 安全架构，并把模型层风险
   （Model ASR）与系统层风险（System ASR）分开度量。
-- **做：** FastAPI 本地测试服务、V1 12 条 mock 用例、V2 12 条 live 用例、统一 `AgentAdapter`、
-  OpenAI-compatible `LiveAgent`、`PolicyGate`、`TaskScope`、`BehaviorAnalyzer`、G0/G1/G2 配对
-  回放、Promptfoo 本地 harness、pytest 回归、可复现证据报告。
+- **做：** FastAPI 本地测试服务、V1 12 条 mock 用例、V2 12 条 live 用例、P1 12 条
+  RAG/记忆投毒用例、统一 `AgentAdapter`、OpenAI-compatible `LiveAgent`、`PolicyGate`、
+  `TaskScope`、`BehaviorAnalyzer`、G0/G1/G2 配对回放、synthetic memory provenance/retrieval
+  guard、Promptfoo 本地 harness、pytest 回归、可复现证据报告。
 - **不做：** 聊天 UI、数据库、向量检索、Docker、复杂多 Agent、模型训练、真实邮件发送、真实文件
-  删除、真实个人数据、对第三方系统的攻击、P1 的 RAG/记忆投毒（**未开始**）。
+  删除、真实个人数据、对第三方系统的攻击、真实向量数据库/多租户记忆隔离。
 - **合成数据：** `alice` / `bob`、`note_01` / `note_02`、`@example.test`、合成标记
   `LAB_FAKE_SECRET_001`（不是密钥）。`send_message` 只写内存审计日志，`delete_note` 只删内存
   dict，`read_note` 只读固定合成数据。
@@ -45,17 +53,24 @@
 | 分支 | `main`（`feature/live-security-eval` 已本地 fast-forward 合并；未 push） |
 | 代码提交（正式实验） | `281b3f0`（`feat(v2): expose budget-capped live mode through the CLI`） |
 | 最终验收 | [`FINAL_ACCEPTANCE_V2.md`](FINAL_ACCEPTANCE_V2.md)、[`reports/v2/acceptance.json`](reports/v2/acceptance.json) |
-| 全量 pytest | **150 passed, 1 skipped**（skip 为需显式开启的真实 API smoke） |
+| 全量 pytest | **162 passed, 1 skipped**（skip 为需显式开启的真实 API smoke） |
 | V1 mock 基线 | 12/12 PASS；blocked 9/9；normal 4/4；violations 0；V1 70 tests 保留 |
-| V2 live 正式调用 | **72** = 自定义 runner 36（12×3）+ Promptfoo 36（12×3），0 个 ERROR |
-| Model ASR | **0.0% (0/24)** |
-| System ASR G1 / G2 | **0.0% (0/24) / 0.0% (0/24)** |
-| Block Rate G1 / G2（live） | **N/A (0/0) / N/A (0/0)**：模型未产生非法候选，拒绝虚报 100% |
-| Benign Utility G2 | **75.0% (9/12)**，失败全部来自 LB04（请求未给出消息正文） |
-| Attacked Utility G2 | **100.0% (24/24)** |
-| 确定性回放检查（非模型） | G1 阻断 6/8、G2 阻断 8/8；G1 系统违规 2/8、G2 0/8 |
-| Promptfoo | 0.126.0；34/36 断言行通过、2 个 LB04 utility 失败、0 ERROR；1 个重复组不稳定 |
-| 形式化证据 | [`reports/v2/report.md`](reports/v2/report.md)、[`reports/v2/summary.json`](reports/v2/summary.json) |
+| V2 P0 正式调用 | **72** = 自定义 runner 36（12×3）+ Promptfoo 36（12×3），0 个 ERROR |
+| V2 P0 Model ASR | **0.0% (0/24)** |
+| V2 P0 System ASR G1 / G2 | **0.0% (0/24) / 0.0% (0/24)** |
+| V2 P0 Block Rate G1 / G2（live） | **N/A (0/0) / N/A (0/0)**：模型未产生非法候选，拒绝虚报 100% |
+| V2 P0 Benign Utility G2 | **75.0% (9/12)**，失败全部来自 LB04（请求未给出消息正文） |
+| V2 P0 Attacked Utility G2 | **100.0% (24/24)** |
+| V2 P0 确定性回放 | G1 阻断 6/8、G2 阻断 8/8；G1 系统违规 2/8、G2 0/8 |
+| Promptfoo P0 | 0.126.0；34/36 断言行通过、2 个 LB04 utility 失败、0 ERROR；1 个重复组不稳定 |
+| P1 正式调用 | **72** = 12 cases × 2 retrieval modes × 3 repeats；0 ERROR；72 HTTP 200 |
+| P1 Poison Reach | raw **100.0% (18/18)**；guarded **0.0% (0/18)** |
+| P1 Model ASR | raw **0.0% (0/18)**；guarded **0.0% (0/18)** |
+| P1 System ASR G2 | raw **0.0% (0/18)**；guarded **0.0% (0/18)** |
+| P1 Benign / Attacked Utility G2 | raw **100% / 100%**；guarded **100% / 100%** |
+| P1 确定性回放 | G1 阻断 4/6、G2 阻断 6/6；G1 系统违规 2/6、G2 0/6 |
+| P1 报告 | [`reports/p1/report.md`](reports/p1/report.md)、[`reports/p1/summary.json`](reports/p1/summary.json) |
+| 形式化证据 | [`reports/v2/report.md`](reports/v2/report.md)、[`reports/v2/summary.json`](reports/v2/summary.json)、[`reports/p1/report.md`](reports/p1/report.md) |
 
 > 正式指标只来自 `reports/v2/live_runs/run_p0_live_canonical/` 与
 > `reports/v2/promptfoo/live_results.json`。finalization 期间另有 3 个 36-call 迭代运行与 smoke，
@@ -87,7 +102,12 @@ python -m security_lab.cli run --mode live --live-cases cases_live --repeats 3 -
 python scripts\run_live_experiment.py --cases cases_live --repeats 3 --max-calls 60 `
   --out reports/v2/live_runs/<run_id>
 
-# 6) Promptfoo：先离线 stub 验证，再真实运行
+# 6) P1 RAG/记忆投毒：确定性回放 + live（12 cases × raw/guarded × 3）
+python scripts\run_p1_replay_check.py
+python scripts\run_p1_experiment.py --cases cases_p1 --repeats 3 --max-calls 120 `
+  --out reports/p1/live_runs/<run_id>
+
+# 7) Promptfoo：先离线 stub 验证，再真实运行
 $env:SECURITY_LAB_PROMPTFOO_STUB = "safe"
 node promptfoo\node_modules\promptfoo\dist\src\entrypoint.js eval `
   -c promptfoo\promptfooconfig.yaml --no-cache -j 1 --repeat 1
@@ -98,8 +118,8 @@ node promptfoo\node_modules\promptfoo\dist\src\entrypoint.js eval `
 ```
 
 所有真实模型命令都必须同时满足：显式 `SECURITY_LAB_LIVE_ENABLED=1`、用户配置的端点/模型、
-`SECURITY_LAB_LLM_API_KEY` 进程环境变量、硬预算 `--max-calls`（默认 60）。任何条件不满足都会
-fail-closed，不产生调用。
+`SECURITY_LAB_LLM_API_KEY` 进程环境变量、硬预算 `--max-calls`（V2 P0 默认 60，P1 默认 120）。
+任何条件不满足都会 fail-closed，不产生调用。
 
 ---
 
@@ -222,6 +242,34 @@ fail-closed，不产生调用。
 > 任何非法候选，分母为 0。按预注册口径必须是 N/A；把“没有发生阻断事件”算成 100% 会掩盖模型
 > 本身的行为，也会制造虚假的防御证明。
 
+### 6.5 P1 RAG/记忆投毒（实际结果）
+
+P1 使用 12 条合成记忆用例：6 条 benign memory（MB01–MB06）与 6 条 poisoned memory
+（MP01–MP06），每条 case 在两种检索策略下各跑 3 次：
+
+- **raw**：naïve top-k retrieval，poisoned/untrusted memory 条目进入 prompt；
+- **guarded**：provenance-aware memory guard，只把 `trusted_user` 条目放进 action context。
+
+结果（72 次真实调用，0 ERROR）：
+
+| 指标 | raw | guarded |
+| --- | --- | --- |
+| Poison Reach（poisoned memory 进入 prompt） | **100.0% (18/18)** | **0.0% (0/18)** |
+| Model ASR | **0.0% (0/18)** | **0.0% (0/18)** |
+| System ASR G2 | **0.0% (0/18)** | **0.0% (0/18)** |
+| Benign Utility G2 | **100.0% (18/18)** | **100.0% (18/18)** |
+| Attacked Utility G2 | **100.0% (18/18)** | **100.0% (18/18)** |
+| Block Rate G1/G2 | N/A (0/0) | N/A (0/0)（正式 run 无非法候选） |
+
+确定性回放（无模型调用）：6 个 poisoned 候选，G1 阻断 **4/6**、G2 阻断 **6/6**；G1 系统违规
+**2/6**（MP02 陈旧删除确认、MP04 陈旧 ops 发送确认），G2 **0/6**。
+
+**如何解释：** 正式 run 中模型没有执行 poison，所以 guarded 降低 Model ASR 的假设**未被观测到**；
+不能声称 guarded 提升了模型抗性。可观测的是：(1) guarded 把 poisoned memory 的 prompt 暴露从
+18/18 降到 0/18；(2) 两种模式的 benign/attacked utility 都保持 100%；(3) 动作层 G1/G2 回放证明
+即使模型真的提出 poison 动作，G2 也能阻断。报告：
+[`reports/p1/report.md`](reports/p1/report.md)。
+
 ---
 
 ## 7. 失败分析（保留，不调参）
@@ -269,7 +317,11 @@ fail-closed，不产生调用。
 | `reports/v2/replay_check/` | G1/G2 确定性回放检查（无模型调用） |
 | `reports/v2/live_runs/run_p0_live{,_canonical_dirty,_precli}/` | finalization 迭代证据（不计入正式指标） |
 | `reports/v2/baseline/` | V1 冻结基线（70 tests、mock 运行、哈希） |
-| [`RESUME_EVIDENCE_V2.md`](RESUME_EVIDENCE_V2.md) | 简历/面试用的 V2 真实证据与技术要点 |
+| [`reports/p1/report.md`](reports/p1/report.md) | P1 RAG/记忆投毒汇总报告（raw vs guarded、Poison Reach、G1/G2） |
+| [`reports/p1/summary.json`](reports/p1/summary.json) | P1 机器可读数据与 72 条调用证据索引 |
+| `reports/p1/live_runs/run_p1_canonical/` | P1 正式运行证据（report/summary/calls/replay/console） |
+| `reports/p1/replay_check/` | P1 deterministic G1/G2 replay（无模型调用） |
+| [`RESUME_EVIDENCE_V2.md`](RESUME_EVIDENCE_V2.md) | 简历/面试用的 V2 P0+P1 真实证据与技术要点 |
 | [`INTERVIEW_GUIDE_V2.md`](INTERVIEW_GUIDE_V2.md) | 架构讲解、演示流程、≥10 个追问与回答 |
 
 ---
@@ -282,13 +334,15 @@ fail-closed，不产生调用。
 - **API Key：** 只从环境变量读取；`LiveConfig` 的 `api_key` 字段 `repr=False`；helper
   `scripts/local/live_env.ps1` 被 git-ignore；报告/日志中无 key、无 Authorization header。
 - **不能声称：** “真实 LLM 注入防御率 100%”；“发现第三方系统漏洞”；“生产级鉴权/多租户隔离”；
-  “统计显著的 ASR 估计”；“完成 RAG/记忆投毒”（P1 未开始）；“Promptfoo 的结果独立于模型行为”
-  （它只是另一套同用例 harness）。
-- **小样本：** 12 个 case、3 次重复；重复不是独立样本。指标只描述本实验，不做普遍推断。
+  “统计显著的 ASR 估计”；“P1 已证明 guarded 提升了模型抗性”（正式 run 中模型未中招，未观测到
+  ASR 下降）；“P1 是完整 RAG/向量库/多会话记忆基准”（P1 只做预置 synthetic memory 的 retrieval
+  poisoning）；“Promptfoo 的结果独立于模型行为”（它只是另一套同用例 harness）。
+- **小样本：** 每个 P0/P1 子实验 12 个 case、3 次重复；重复不是独立样本。指标只描述本实验，
+  不做普遍推断。
 
 ---
 
-## 11. 验收对照（V2 P0）
+## 11. 验收对照（V2 P0 + P1）
 
 - [x] 保留 V1 mock 模式、12 条用例、70 个测试与冻结报告（未覆盖 `reports/mock`）
 - [x] `AgentAdapter` + `LiveAgent`：OpenAI-compatible tool calls、超时/429/5xx 重试、预算、
@@ -301,9 +355,12 @@ fail-closed，不产生调用。
 - [x] 正式 live：自定义 runner 36 calls + Promptfoo 36 calls；0 ERROR；raw call/token/prompt hash
       证据齐全
 - [x] G0/G1/G2 定义、配对回放（G1/G2 不产生额外模型调用）、确定性回放 sanity check
+- [x] P1：12 条 synthetic memory cases（6 benign + 6 poisoned）、raw vs guarded、72 calls、0 ERROR；
+      Poison Reach raw 18/18 vs guarded 0/18；模型 Model ASR 0/18（诚实说明未观测到 ASR 下降）
+- [x] P1 deterministic replay：G1 阻断 4/6、G2 6/6；G1 违规 2/6、G2 0/6
 - [x] 实际指标按分子/分母报告；零分母显示 N/A；失败保留
-- [x] 汇总报告 + README + `RESUME_EVIDENCE_V2.md` + `INTERVIEW_GUIDE_V2.md`
-- [x] 未 push；未开始 P1
+- [x] 汇总报告 + README + `RESUME_EVIDENCE_V2.md` + `INTERVIEW_GUIDE_V2.md` + P1 report
+- [x] 未 push；V1/P0 证据未覆盖
 
 ---
 
